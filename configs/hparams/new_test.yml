@@ -1,0 +1,89 @@
+model:
+  _out_: ["loss", "decoder"]
+
+  encoder:
+    _in_: "0"
+    _name_: "linear"
+    in_features: 1
+    out_features: 32
+
+  repeat:
+    _in_: "encoder"
+    _name_: "repeat"
+
+    out: "skip"
+    count : 3
+    layers:
+      norm: 
+        _in_: "0"
+        _name_: "transposed_batch_norm1d"
+        num_features: 32
+
+      pde:
+        _in_: "norm"
+        _name_: "pde"
+        d_model: 32
+        d_state: 16
+        k: -1
+        ignore_D: False
+        drop_out: 0.0
+        learnable: {"A": true, "B": true, "dt": true}
+        seq_first: True
+        initial_length: 1024
+        dt_range: [0.001, 0.1]
+
+      activate: 
+        _in_: "pde"
+        _name_: "linear_glu"
+        d_model: 32
+
+      dropout:
+        _in_: "activate"
+        _name_: "dropout"
+
+      stack:
+        _in_: ["dropout", "0"]
+        _name_: "stack"
+        dim: 0
+
+      skip:
+        _in_: "stack"
+        _name_: "sum"
+        dim: 0
+
+  pool:
+    _in_: "repeat"
+    _name_: "mean"
+    dim: -2
+  
+  decoder:
+    _in_: "pool"
+    _name_: "linear"
+    in_features: 32
+    out_features: 10
+
+  loss:
+    _in_: ["decoder", "1"]
+    _name_: "cross_entropy"
+    reduction: "none"
+
+
+optim:
+  _name_: "adam"
+  lr: 0.002
+
+scheduler:
+  _name_: "cosine_with_warmup"
+  _interval_: "step"
+  warmup_steps: 3200 # 1600 * 2
+  training_steps: 80000 # 1600 * 50
+
+dataset: 
+  _name_: "smnist"
+
+metrics:
+  ["accuracy"]
+
+
+epochs: 10
+batchsize: 30

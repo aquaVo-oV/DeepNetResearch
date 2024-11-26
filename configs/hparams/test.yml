@@ -1,0 +1,88 @@
+
+model:
+  encoder:
+    [
+      {
+        _name_: "linear",
+        in_features: 1,
+        out_features: 32,
+      }
+    ]
+
+  layer:
+    pde: 
+      _name_: "pde"
+      d_model: 32
+      d_state: 16
+      k: -1
+      ignore_D: False
+      drop_out: 0.0
+      learnable: {
+        "A": true,
+        "B": true,
+        "dt": true
+      }
+      seq_first: True
+      initial_length: 1024
+      dt_range: [0.001, 0.1]
+
+    linear: 
+      _name_: "linear_glu"
+      d_model: 32
+    
+  post_norm:
+    [
+      {_name_: "identity"}
+    ]
+    
+  pre_norm:
+    [
+      {
+        _name_: "transposed_batch_norm1d",
+        num_features: 32
+      }
+    ]
+  
+  decoder:
+    
+    pool:
+      {
+        _name_: "mean",
+        dim: -2
+      }
+    linear:
+      {
+        _name_: "linear",
+        in_features: 32,
+        out_features: 2
+      }
+    
+  num_layers: 2
+  dropout : 0.1
+  beta: 0.0
+
+
+loss:
+  _name_: "cross_entropy"
+  _classification_: false
+  _hasmask_: false
+
+optim:
+  _name_: "adam"
+  lr: 0.002
+
+scheduler:
+  _name_: "cosine_with_warmup"
+  _interval_: step
+  warmup_steps: 3200 # 1600 * 2
+  training_steps: 80000 # 1600 * 50
+
+dataset: 
+  _name_: "pathfinder"
+
+metrics:
+  ["accuracy"]
+
+
+epochs: 10
+batchsize: 100

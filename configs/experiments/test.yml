@@ -1,0 +1,12 @@
+
+_deviceselect_: True
+_hparams_: new_test
+_overwrites_: test
+
+_outputname_: [
+  "test1",
+  "test2",
+  "test3",
+]
+
+log_interval: 20

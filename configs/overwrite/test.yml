@@ -1,0 +1,13 @@
+
+_iterate_: [ 
+  {_dx_: 0.1, _kai_: 1},
+  {_dx_: 0.2, _kai_: 2},
+  {_dx_: 0.3, _kai_: 3},
+  ]
+
+model:
+  repeat:
+    layers:
+      pde:
+        dx: "_dx_"
+        kai: "_kai_"

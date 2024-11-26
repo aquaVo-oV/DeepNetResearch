@@ -1,0 +1,1 @@
+from .__registory import registory

@@ -1,0 +1,32 @@
+#!/bin/bash
+#------- qsub option -----------
+#PBS -q SQUID            #バッチリクエストを投入するキュー名の指定
+#PBS --group=K22A13      #所属するグループ名
+#PBS -m b                #バッチリクエスト実行開始時にメールを送信
+#PBS -l cpunum_job=1     #使用するCPUコア数の要求値
+#PBS -l gpunum_job=8     #使用するGPUコア数の要求値
+#PBS -l elapstim_req=120:00:00   #ジョブの最大実行時間の要求値
+#------- Program execution -----------
+
+
+# module load BaseGPU #ベース環境をロードします
+module load BasePy
+module --force switch python3/3.6 python3/3.8
+module load BaseGCC
+module load cuda/11.8
+module load cudnn/8.2.0.53
+
+cd $PBS_O_WORKDIR        #qsub実行時のカレントディレクトリへ移動
+
+
+echo "programs start"
+source venv2/bin/activate
+
+for i in {0..7} ; do
+    python3 train.py yamls/experiments/training_config.yml ${i} ${i} &
+done
+wait
+
+deactivate
+echo "programs finished"
+
