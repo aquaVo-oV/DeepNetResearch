@@ -1,7 +1,7 @@
 
 _deviceselect_: True
-_hparams_: new_test
-_overwrites_: test
+_hparams_: sample_hparam
+_overwrites_: sample_ow
 
 _outputname_: [
   "test1",
