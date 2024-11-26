@@ -1,0 +1,9 @@
+output
+resource
+**/__pycache__/**
+**/old/**
+.vscode
+trashbox
+resource.zip
+.venv
+venv
