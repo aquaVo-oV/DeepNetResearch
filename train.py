@@ -9,7 +9,6 @@ if __name__ == "__main__":
     import pathlib
     import sys, math
 
-    from multiprocessing import Process
 
     import torch
     if not torch.cuda.is_available():
