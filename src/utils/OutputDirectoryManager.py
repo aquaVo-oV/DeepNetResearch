@@ -51,7 +51,16 @@ class OutputDirectoryManager():
             *args,
             **kwd
         )
-
+        
+    @property
+    def directory(self):
+        return self.__directory
+        
+    def save_file(self, filename: str, content: str) -> None:
+        """ファイルを出力ディレクトリに保存する"""
+        filepath = self.__directory / filename
+        with open(filepath, mode="w") as f:
+            f.write(content)
 
 
 """

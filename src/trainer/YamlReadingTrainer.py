@@ -9,7 +9,7 @@ from ..schedulers import registory as scheduler_registory
 from ..datasets import registory as dataset_registory
 from ..metrics import registory as metric_registory
         
-from src.utils import deep_connect
+from src.utils import deep_connect, show_nested_dict
 
 import torchinfo
 
@@ -20,9 +20,9 @@ class YamlTrainer(SimpleTrainer):
             overwrite_dict: dict = {},
             ) -> None:
         
+        #TODO こいつらをクラス外へ
         with yaml_path.open(mode="r") as f:
             configs: dict = yaml.safe_load(f)
-
         args = deep_connect(configs, overwrite_dict)
 
         assert set(args) == {
@@ -35,6 +35,7 @@ class YamlTrainer(SimpleTrainer):
             "batchsize"
             }
         
+      
         assert "_interval_" in args["scheduler"]
 
         model_args: dict = args["model"]

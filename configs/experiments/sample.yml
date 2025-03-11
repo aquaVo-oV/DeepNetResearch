@@ -1,12 +1,14 @@
 
 _deviceselect_: True
 _hparams_: sample_hparam
-_overwrites_: sample_ow
 
 _outputname_: [
   "test1",
   "test2",
   "test3",
+  "test4",
+  "test5",
+  "test6",
 ]
 
-log_interval: 20
+log_interval: 50

@@ -1,0 +1,7 @@
+
+_deviceselect_: True
+_hparams_: "eitinv"
+
+_outputname_: ["eitinv"]
+
+log_interval: 10

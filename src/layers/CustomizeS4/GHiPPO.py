@@ -1,6 +1,6 @@
 import torch
 import numpy as np
-import math
+
 
 def getEFMatrix(N: int, dx:float, k:float, a):
     # Give A, B GeneralizedHiPPOMatrix.
@@ -28,11 +28,13 @@ def getNPLRProducer(N: int, dx: float, a):
     P = torch.sqrt((dx / 2)* a(dx*i))
     return P
 
-def getNPLR(
+from .funcreg import func_reg
+
+def getDPLR(
         d_state: int,
-        dx: float,
-        k:float,
-        a
+        dx: float = 1,
+        k:float = -1,
+        func_name: str = None
         ):
     # Constructs NPLR form of GHiPPO matrices.
     # Return:
@@ -42,6 +44,9 @@ def getNPLR(
 
     cdtype = torch.cfloat
     diagonalize_precision= True
+
+
+    a = func_reg[func_name]
 
     E, F = getEFMatrix(d_state, dx, k, a) # (N, N), (N)
     P = getNPLRProducer(d_state, dx, a) # (N), (N)
@@ -71,10 +76,7 @@ def getNPLR(
     U_inv = U.conj().transpose(-1, -2)
     F = U_inv @ F.to(U) # U* B
     P = U_inv @ P.to(U) # U* P
-
-    if False:
-        B = B.real + 1j*torch.clamp(B.imag, min=-B_clip, max=B_clip)
-
+    
     return diag, P, F
     
 

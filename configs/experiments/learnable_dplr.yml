@@ -1,0 +1,9 @@
+
+_deviceselect_: True
+_hparams_: learnable_dplr_hparam
+
+_outputname_: [
+  "leanable_dplr"
+]
+
+log_interval: 50

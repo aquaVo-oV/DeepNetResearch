@@ -77,3 +77,14 @@ def replace_value_l(lst: dict, valuename: str, value):
     ]
 
     return replaced_dict
+
+def replace_values(dict: dict, replace_dict: dict):
+    do = dict
+    for key, value in replace_dict.items():
+        do = replace_value(do, key, value)
+    return do
+
+#TODO
+def show_nested_dict(dictionary:dict):
+    import yaml
+    print(yaml.dump(dictionary))

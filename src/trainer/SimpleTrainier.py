@@ -2,40 +2,34 @@ import torch
 import os
 import time
 import pathlib
-import typing
+from .MLUnit import MLUnit
 
 import torch.utils
 import torch.utils.data
 
 import src.utils
-
+import torchinfo
 
 class SimpleTrainer():
     def __init__(
             self,
-            model: torch.nn.Module,
-            optimizer: torch.optim.Optimizer,
-            scheduler: torch.optim.lr_scheduler.LRScheduler,
-            train_dataset: torch.utils.data.Dataset,
-            eval_dataset: torch.utils.data.Dataset,
-            scheduler_interval: typing.Literal["step", "epoch"],
-            epochs: int = 20,
-            batch_size: int = 1,
-            metrics: typing.Callable = []
+            unit: MLUnit
             ) -> None:
         
-        self.model = model
-        self.optimizer = optimizer
-        self.scheduler = scheduler
+        self.model = unit.model
+        self.optimizer = unit.optimizer
+        self.scheduler = unit.scheduler
 
-        self.train_dataset = train_dataset
-        self.eval_dataset = eval_dataset
+        self.train_dataset = unit.train_dataset
+        self.eval_dataset = unit.eval_dataset
 
-        self.scheduler_interval = scheduler_interval
-        self.epochs = epochs
-        self.batch_size = batch_size
+        self.scheduler_interval = unit.scheduler_interval
+        self.epochs = unit.epochs
+        self.batch_size = unit.batch_size
         
-        self.metrics = metrics
+        self.metrics = unit.metrics
+        
+        torchinfo.summary(self.model)
 
     def train_step(
             self,

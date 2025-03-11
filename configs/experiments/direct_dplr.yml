@@ -1,0 +1,14 @@
+
+_deviceselect_: True
+_hparams_: direct_dplr_hparam
+
+_outputname_: [
+  "norm2",
+  "norm8",
+  "norm32",
+  "norm128",
+  "norm512",
+  "original",
+]
+
+log_interval: 50

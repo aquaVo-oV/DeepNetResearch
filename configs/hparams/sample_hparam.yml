@@ -11,45 +11,54 @@ model:
     _in_: "encoder"
     _name_: "repeat"
 
-    out: "skip"
-    count : 3
+    out: "activate2"
+    count : 2
     layers:
       norm: 
         _in_: "0"
         _name_: "transposed_batch_norm1d"
         num_features: 32
 
-      pde:
+      s4:
         _in_: "norm"
-        _name_: "pde"
+        _name_: "cs4"
         d_model: 32
-        d_state: 16
-        k: -1
+        d_state: "_N_"
+        nplr_name: "pde"
+        nplr_args: {"dx": "_dx_", "func_name": null}
         ignore_D: False
-        drop_out: 0.0
-        learnable: {"A": true, "B": true, "dt": true}
+        learnable: {"A": false, "B": false, "dt": false}
         seq_first: True
-        initial_length: 1024
         dt_range: [0.001, 0.1]
 
-      activate: 
-        _in_: "pde"
-        _name_: "linear_glu"
-        d_model: 32
+      activate1: 
+        _in_: "s4"
+        _name_: "gelu"
 
-      dropout:
-        _in_: "activate"
-        _name_: "dropout"
+      h_fwd:
+        _in_: "0"
+        _name_: "identity"
+        num_features: 32
 
       stack:
-        _in_: ["dropout", "0"]
+        _in_: ["activate1", "h_fwd"]
         _name_: "stack"
-        dim: 0
+        dim: -1
 
       skip:
         _in_: "stack"
         _name_: "sum"
-        dim: 0
+        dim: -1
+
+      dropout:
+        _in_: "skip"
+        _name_: "dropout"
+        p: 0.1
+
+      activate2: 
+        _in_: "dropout"
+        _name_: "linear_glu"
+        d_model: 32
 
   pool:
     _in_: "repeat"
@@ -67,16 +76,15 @@ model:
     _name_: "cross_entropy"
     reduction: "none"
 
-
 optim:
   _name_: "adam"
-  lr: 0.002
+  lr: 0.001
 
 scheduler:
   _name_: "cosine_with_warmup"
   _interval_: "step"
-  warmup_steps: 3200 # 1600 * 2
-  training_steps: 80000 # 1600 * 50
+  warmup_steps: 6000 # 1000 * 2
+  training_steps: 40000 # 1000 * 40
 
 dataset: 
   _name_: "smnist"
@@ -85,5 +93,14 @@ metrics:
   ["accuracy"]
 
 
-epochs: 10
-batchsize: 30
+epochs: 40
+batchsize: 100
+
+_iterate_: [ 
+  {_dx_: 1, _N_: 16},
+  {_dx_: 0.5, _N_: 32},
+  {_dx_: 0.25, _N_: 64},
+  {_dx_: 0.125, _N_: 128},
+  {_dx_: 0.0625, _N_: 258},
+  {_dx_: 0.03125, _N_: 516},
+  ]

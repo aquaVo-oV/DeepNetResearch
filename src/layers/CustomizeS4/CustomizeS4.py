@@ -2,26 +2,9 @@ import torch, einops
 import collections, math
 import numpy as np
 
-from .GHiPPO import getNPLR, getEFMatrix
 from .transformreg import transform_reg, inv_transform_reg
+from .NPLRreg import dplr_reg
 from .Cauchymult import cauchy_keops as cauchy_mult
-
-def power(A: torch.Tensor, L: int):
-    """Compute A^L
-
-    A: (..., N, N)
-    """
-
-    I = torch.eye(A.shape[-1]).to(A)
-
-    powers = A
-    while True:
-        if L % 2 == 1: I = powers @ I
-        L //= 2
-        if L == 0: break
-        powers = powers @ powers
-        
-    return I
 
 @torch.no_grad
 def init_dt(
@@ -43,56 +26,31 @@ def init_dt(
 
     return inv_dt
 
-@torch.no_grad
-def correct_init_C(
-        dx: int,
-        L: int,
-        dt: torch.Tensor,
-        k: float,
-        a,
-        default_C: torch.Tensor,
-    ):
-    
-    d_state = default_C.shape[-1]
-    
-    A, B = getEFMatrix(d_state, dx, k, a)
-    assert all(torch.linalg.det(torch.eye(d_state) - 0.5 * dt.unsqueeze(-1) * A) > 1e-4)
-    dA = torch.linalg.inv(torch.eye(d_state) - 0.5 * dt.unsqueeze(-1) * A) @ (torch.eye(d_state) + 0.5 * dt.unsqueeze(-1) *A)
-    C = torch.einsum(
-        "h n m, h n -> h m",
-        (torch.eye(d_state) - power(dA, L))[..., :d_state// 2].to(default_C),
-        default_C,
-    )
-
-    return C.clone()
-
-class PDEKernel(torch.nn.Module):
+class S4Kernel(torch.nn.Module):
 
     def __init__(
             self,
             # need
             d_model: int,
             d_state: int,
-            initial_length: int,
             # delta optional
             dt_range: tuple = (0.001, 0.1),
             dt_tie: bool = True,
-            dx: int = 1,
-            k: float = -1,
-            kai: int = 2,
+            # inital matrix args
+            dplr_name: str = None,
+            dplr_args: dict = {},
             # transform optional
             learnable: dict = {},
             dt_transform: dict = None,
             diag_real_transform: dict = "nexp",
             diag_imag_transform: dict = None,
             ):
+        # Simple C initialization
+        
         # if dt_tie = True, dt_range = (dt, dt) and learnable = false this means dt fixed by dt
         
         super().__init__()
         
-        def a(x):
-            return kai * x**(kai - 1) + 1
-
         self.dtype = torch.float
         self.cdtype = torch.cfloat
         
@@ -100,12 +58,9 @@ class PDEKernel(torch.nn.Module):
         self.d_state = d_state
         self.dt_range = dt_range
         self.dt_tie = dt_tie 
-        self.dx = dx
+        
         self.learnable = learnable
         
-        self.a = a
-        self.k = k
-
         self.dt_transform = transform_reg[dt_transform]
         self.diag_real_transform = transform_reg[diag_real_transform]
         self.diag_imag_transform = transform_reg[diag_imag_transform]
@@ -114,13 +69,14 @@ class PDEKernel(torch.nn.Module):
         self.diag_real_inv_transform = inv_transform_reg[diag_real_transform]
         self.diag_imag_inv_transform = inv_transform_reg[diag_imag_transform]
 
+
         # learnableが設定されてないなら、パラメータは学習する
         learnable_default = collections.defaultdict(lambda : True)
         learnable_default.update(learnable)
         learnable = learnable_default
 
         # get initial tensor
-        diag, P, B = getNPLR(self.d_state, self.dx, k, a)
+        diag, P, B = dplr_reg[dplr_name](d_state= self.d_state, **dplr_args)
         diag = einops.repeat(diag, "n -> d n", d = d_model)
         P = einops.repeat(P, "n -> d n", d = d_model)
         B = einops.repeat(B, "n -> d n", d = d_model)
@@ -132,19 +88,12 @@ class PDEKernel(torch.nn.Module):
             self.dt_inv_transform
         )
         
-        C = correct_init_C(
-            L = initial_length,
-            dx = self.dx,
-            dt = self.dt_transform(inv_dt),
-            k = k,
-            a = a,
-            default_C = torch.randn(
-                self.d_model,
-                self.d_state,
-                dtype=self.cdtype
-            )
+        C = torch.randn(
+            self.d_model,
+            (self.d_state + 1)// 2,
+            dtype=self.cdtype
         )
-
+    
         inv_diag_real = self.diag_real_inv_transform(diag.real)
         inv_diag_imag = self.diag_imag_inv_transform(diag.imag)
 
@@ -164,17 +113,13 @@ class PDEKernel(torch.nn.Module):
         self.register(torch.view_as_real(C), "C", learnable["C"])
         self.register(inv_dt, "inv_dt", learnable["dt"])
         
-        # l_kernel
-        # self.l_kernel: torch.Tensor
-        # self.register_buffer('l_kernel', torch.tensor(0))
-
     def register(
             self,
             tensor: torch.Tensor,
             name: str,
             learnable: bool
             ):
-        if learnable:
+        if not learnable:
             self.register_buffer(name, tensor.clone())
         else:
             self.register_parameter(name, torch.nn.Parameter(tensor.clone()))
@@ -189,6 +134,7 @@ class PDEKernel(torch.nn.Module):
         C = torch.view_as_complex(self.C)
         dt = self.dt_transform(self.inv_dt)
         Q = P.conj()
+        
 
         return dt, diag, P, Q, B, C
     
@@ -233,17 +179,18 @@ class PDEKernel(torch.nn.Module):
         k = k[..., :length] # (H, L)
         return k
 
-class PDELayer(torch.nn.Module):
+class S4Layer(torch.nn.Module):
     def __init__(
             self,
             d_model: int,
             d_state: int,
             seq_first: bool,
             ignore_D: bool = False,
-            drop_out: float = 0.0,
             drop_kernel: float = 0.0,
             **addtional_kernel_args,
             ):
+        
+        # No Activation
         
         super().__init__()
         self.d_model = d_model
@@ -254,16 +201,13 @@ class PDELayer(torch.nn.Module):
         if not ignore_D :
             self.D = torch.nn.Parameter(torch.randn(self.d_model))
 
-        self.kernel = PDEKernel(
+        self.kernel = S4Kernel(
             d_model= self.d_model,
             d_state= self.d_state,
             **addtional_kernel_args
         )
 
-        self.drop = torch.nn.Dropout(drop_out) if drop_out > 0.0 else torch.nn.Identity()
         self.drop_kernel = torch.nn.Dropout(drop_kernel) if drop_kernel > 0.0 else torch.nn.Identity()
-
-        self.activation = torch.nn.GELU()
 
     def forward(self, x: torch.Tensor):
         """
@@ -288,10 +232,8 @@ class PDELayer(torch.nn.Module):
         d = 0. if self.ingnore_D else torch.einsum('bhl,h->bhl', x, self.D) 
         # Compute D term in state space equation - essentially a skip connection
         y = y + d
-        y = self.drop(y)
-
+        
         if self.seq_first: y = y.transpose(-1, -2)
-        y = self.activation(y)
-
+        
         return y
 
