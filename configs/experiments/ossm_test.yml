@@ -1,0 +1,6 @@
+_deviceselect_: True
+_hparams_: ossm_test_hparam
+
+_outputname_: ["ossm"]
+
+log_interval: 50

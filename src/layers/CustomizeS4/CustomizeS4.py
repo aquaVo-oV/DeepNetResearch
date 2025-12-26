@@ -149,8 +149,9 @@ class S4Kernel(torch.nn.Module):
 
         omega = torch.tensor(np.exp(-2j * np.pi / (L)), dtype=dtype, device=device) # \omega_{2L}
         omega = omega ** torch.arange(0, L // 2 + 1, device=device)
+        # 確認: omega = -1 付近やばくね？
         z = 2 * (1 - omega) / (1 + omega)
-
+        # print(z[-1])
         # Cache
         if True:
             self.omega = omega
@@ -170,10 +171,10 @@ class S4Kernel(torch.nn.Module):
         # kernelを計算
         v = B.unsqueeze(-3) * C.unsqueeze(-4)  # (2, 2, H, N)
         v = v * dt  # Incorporate dt into B
-        r = cauchy_mult(v, z, A) # (2, 2, H, L)
-        k_f = r[0, 0, :, :] - r[0, 1, :, :] * r[1, 0, :, :] / (1 + r[1, 1, :, :]) # (H, L)        
-        k_f = k_f * 2 / (1 + omega) # (H, L)
-
+        r = cauchy_mult(v, z, A) # (2, 2, H, L // 2 + 1)
+        k_f = r[0, 0, :, :] - r[0, 1, :, :] * r[1, 0, :, :] / (1 + r[1, 1, :, :]) # (H, L // 2 + 1)        
+        k_f = k_f * 2 / (1 + omega) # (H, L // 2 + 1)
+        # print(k_f[0])
         # kernelを計算
         k = torch.fft.irfft(k_f, n=length)  # (H, L)
         k = k[..., :length] # (H, L)
@@ -185,7 +186,7 @@ class S4Layer(torch.nn.Module):
             d_model: int,
             d_state: int,
             seq_first: bool,
-            ignore_D: bool = False,
+            ignore_D: bool = True,
             drop_kernel: float = 0.0,
             **addtional_kernel_args,
             ):

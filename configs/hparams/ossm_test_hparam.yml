@@ -1,0 +1,76 @@
+model:
+  _out_: ["loss", "decoder"]
+
+  encoder:
+    _in_: "0"
+    _name_: "linear"
+    in_features: 1
+    out_features: 32
+
+  inner:
+    _in_: "encoder"
+    _name_: "repeat"
+
+    out: "skip"
+    count : 1
+    layers:
+      ossm:
+        _in_: "0"
+        _name_: "ossm"
+        d_model: 32
+        d_state: 8
+
+      gelu: 
+        _in_: "ossm"
+        _name_: "gelu"
+
+      glu: 
+        _in_: "gelu"
+        _name_: "linear_glu"
+        d_model: 32
+
+      stack:
+        _in_: ["glu", "0"]
+        _name_: "stack"
+        dim: -1
+
+      skip:
+        _in_: "stack"
+        _name_: "sum"
+        dim: -1
+
+  pool:
+    _in_: "inner"
+    _name_: "mean"
+    dim: -2
+  
+  decoder:
+    _in_: "pool"
+    _name_: "linear"
+    in_features: 32
+    out_features: 10
+
+  loss:
+    _in_: ["decoder", "1"]
+    _name_: "cross_entropy"
+    reduction: "none"
+
+optim:
+  _name_: "adam"
+  lr: 0.001
+
+scheduler:
+  _name_: "none"
+  _interval_: "step"
+  
+dataset: 
+  _name_: "smnist"
+
+metrics:
+  ["accuracy"]
+
+
+epochs: 40
+batchsize: 100
+
+_iterate_: [{}]

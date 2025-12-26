@@ -24,8 +24,8 @@ model:
         _name_: "cs4"
         d_model: 32
         d_state: "_N_"
-        nplr_name: "pde"
-        nplr_args: {"dx": "_dx_", "func_name": null}
+        dplr_name: "pde"
+        dplr_args: {"dx": "_dx_", "func_name": null}
         ignore_D: False
         learnable: {"A": false, "B": false, "dt": false}
         seq_first: True

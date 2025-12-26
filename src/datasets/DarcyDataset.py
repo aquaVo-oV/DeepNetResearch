@@ -18,7 +18,7 @@ from torch.utils.data import Dataset
 class DarcyDataset(Dataset):
     def __init__(
         self,
-        data_dir="resource/darcy_1000",
+        data_dir="resource/darcy_100",
         train = True,
         val_split = 0.1,
         ) -> None:

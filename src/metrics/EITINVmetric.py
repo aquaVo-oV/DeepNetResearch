@@ -39,7 +39,7 @@ def EITINV_metric(
 
     ax.plot_surface(x, y, z, color='green')
     
-    if False :
+    if True :
         x = y = np.arange(-1, 1, 0.1)
         X, Y = np.meshgrid(x, y)
         Z = np.exp(-5.0*(X**2 + Y**2)) + 1.0

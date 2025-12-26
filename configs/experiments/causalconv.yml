@@ -1,0 +1,9 @@
+
+_deviceselect_: True
+_hparams_: "causalconv"
+
+_outputname_: [
+  "causalconv"
+]
+
+log_interval: 50

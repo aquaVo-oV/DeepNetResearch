@@ -1,0 +1,93 @@
+model:
+  _out_: ["loss", "decoder"]
+
+  encoder:
+    _in_: "0"
+    _name_: "linear"
+    in_features: 1
+    out_features: 32
+
+  repeat:
+    _in_: "encoder"
+    _name_: "repeat"
+
+    out: "activate2"
+    count : 1
+    layers:
+      norm: 
+        _in_: "0"
+        _name_: "transposed_batch_norm1d"
+        num_features: 32
+
+      s6:
+        _in_: "norm"
+        _name_: "s6"
+        d_model: 32
+        d_state: 8
+
+      activate1: 
+        _in_: "s6"
+        _name_: "gelu"
+
+      h_fwd:
+        _in_: "0"
+        _name_: "identity"
+        num_features: 32
+
+      stack:
+        _in_: ["activate1", "h_fwd"]
+        _name_: "stack"
+        dim: -1
+
+      skip:
+        _in_: "stack"
+        _name_: "sum"
+        dim: -1
+
+      dropout:
+        _in_: "skip"
+        _name_: "dropout"
+        p: 0.1
+
+      activate2: 
+        _in_: "dropout"
+        _name_: "linear_glu"
+        d_model: 32
+
+  pool:
+    _in_: "repeat"
+    _name_: "mean"
+    dim: -2
+  
+  decoder:
+    _in_: "pool"
+    _name_: "linear"
+    in_features: 32
+    out_features: 10
+
+  loss:
+    _in_: ["decoder", "1"]
+    _name_: "cross_entropy"
+    reduction: "none"
+
+optim:
+  _name_: "adam"
+  lr: 0.001
+
+scheduler:
+  _name_: "cosine_with_warmup"
+  _interval_: "step"
+  warmup_steps: 1200 # 600 * 2
+  training_steps: 24000 # 600 * 40
+
+dataset: 
+  _name_: "smnist"
+
+metrics:
+  ["accuracy"]
+
+
+epochs: 40
+batchsize: 100
+
+_iterate_: [{}]

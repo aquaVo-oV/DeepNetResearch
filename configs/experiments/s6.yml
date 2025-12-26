@@ -1,0 +1,9 @@
+
+_deviceselect_: True
+_hparams_: s6
+
+_outputname_: [
+  "s6",
+]
+
+log_interval: 50

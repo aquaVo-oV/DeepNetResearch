@@ -3,7 +3,7 @@ model:
   main:
     _in_: ["0", "1", "2"]
     _name_: "eitinv"
-    branch_sample_point: 1000
+    branch_sample_point: 100
     weight: [1, 1, 1]
   
 optim:
@@ -21,4 +21,4 @@ metrics:
   ["eitinv"]
 
 epochs: 4000
-batchsize: 10
+batchsize: 4

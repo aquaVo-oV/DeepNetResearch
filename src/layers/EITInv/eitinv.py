@@ -46,7 +46,7 @@ class EITInvOP(torch.nn.Module):
         self,
         f_on_bd: torch.Tensor
         ):
-        # f_on_bd: (B, N)
+        # f_on_bd: (B, N) = (1, N)
     
         s: torch.Tensor = self.sampler(device= f_on_bd.device) # (?, 2)
         
@@ -90,47 +90,40 @@ class EITInvOP(torch.nn.Module):
             create_graph=True,
             allow_unused=True
         )[0] # (B, ?)
-        inn_loss = torch.mean((divx + divy) ** 2)
+        L_gamma = (divx + divy) ** 2 # (B, ?)
+        inn_loss = torch.mean(L_gamma)
         
-        u_serial = u_apx.unbind(dim=0) # タプルのリスト [(?,), (?,), ...] (B個)
-        params = list(self.u_net.parameters())  # モデルのパラメータリスト
-        # パラメータに対する勾配を計算
-        param_gradients = []
-        for i, u_sample in enumerate(u_serial):
-            # 各サンプルに対してパラメータごとの勾配を計算
-            sample_grads = torch.autograd.grad(
-                u_sample, 
-                params,
-                retain_graph=True,
-                create_graph=True,
-                # allow_unused=True
-            )
-            param_gradients.append(sample_grads)
+        coff = False
+        if coff :
+            params = list(self.u_net.parameters())  # モデルのパラメータリスト listってしないと型でバグる
+            # パラメータに対する勾配を計算
+            # 各サンプルに対してパラメータごとの勾配を計算 
+            grL = [
+                [
+                    torch.autograd.grad(
+                        L_sample, 
+                        params,
+                        retain_graph= True
+                    )   
+                    for L_sample in L_sample_b
+                ]
+                for L_sample_b in L_gamma
+            ] # B x N x P x (???)
+            
+            # catを用いて、各バッチごとに各パラメータを直列に結合
+            serial_gr = [
+                torch.stack([
+                    torch.cat([
+                        t.view(-1)
+                        for t in sample_gr
+                    ])
+                    for sample_gr in grL_sample
+                ], dim=-1)
+                for grL_sample in grL
+            ] # B x (N, allparameter)
+            
+            
         
-        """
-        # ここに、u_serialをパラメータparamで偏微分したものを自動微分で求めたい
-        u_serial = u_apx.unbind(dim=0) # タプルのリスト [(?,), (?,), ...] (B個)
-        params = list(self.u_net.parameters())  # モデルのパラメータリスト
-        """
-        
-        """
-        # パラメータに対する勾配を計算
-        param_gradients = []
-        for i, u_sample in enumerate(u_serial):
-            # 各サンプルに対してパラメータごとの勾配を計算
-            sample_grads = torch.autograd.grad(
-                u_sample.sum(),  # スカラー値が必要なため合計を取る
-                params,
-                retain_graph=True,
-                create_graph=True,
-                # allow_unused=True
-            )
-            param_gradients.append(sample_grads)
-        
-        # param_gradientsはリストのリスト：
-        # [[param1_grad_batch1, param2_grad_batch1, ...], [param1_grad_batch2, param2_grad_batch2, ...], ...]
-        """
-
         return inn_loss
 
     
@@ -140,8 +133,8 @@ class EITInvOP(torch.nn.Module):
         u_on_bd: torch.Tensor,
         boundary: torch.Tensor,
         ):
-        # f_on_bd: (B, N)
-        # u_on_bd: (B, N)
+        # f_on_bd: (B, N) = (1, N)
+        # u_on_bd: (B, N) = (1, N)
         # boundary: (B, N, 2) or (N, 2)
         
         bdx = boundary[..., 0].broadcast_to(f_on_bd.shape)
@@ -151,7 +144,7 @@ class EITInvOP(torch.nn.Module):
         boundary = torch.stack([bdx, bdy], dim= -1) # (B, N, 2)
         
         # if bd is tied with f and u
-        u_apx = self.u_net(f_on_bd, boundary) # (B, N)
+        u_apx: torch.Tensor = self.u_net(f_on_bd, boundary) # (B, N)
         gamma: torch.Tensor = self.gamma_net(boundary) # (B, N, 1)
         
         gradu = torch.stack(
@@ -170,6 +163,10 @@ class EITInvOP(torch.nn.Module):
         bdloss = torch.nn.functional.mse_loss(rdu, f_on_bd, reduction= "mean")
         obsloss = torch.nn.functional.mse_loss(u_apx, u_on_bd, reduction= "mean")
         
+        coff = False
+        if coff :
+            bd_serial = bdloss.unbind(dim=0) # ()
+           
         
         return bdloss, obsloss
 
@@ -220,6 +217,32 @@ def test():
     )
     
     print(out)
+
+        
+    """
+    # ここに、u_serialをパラメータparamで偏微分したものを自動微分で求めたい
+    u_serial = u_apx.unbind(dim=0) # タプルのリスト [(?,), (?,), ...] (B個)
+    params = list(self.u_net.parameters())  # モデルのパラメータリスト
+    """
+    
+    """
+    # パラメータに対する勾配を計算
+    param_gradients = []
+    for i, u_sample in enumerate(u_serial):
+        # 各サンプルに対してパラメータごとの勾配を計算
+        sample_grads = torch.autograd.grad(
+            u_sample.sum(),  # スカラー値が必要なため合計を取る
+            params,
+            retain_graph=True,
+            create_graph=True,
+            # allow_unused=True
+        )
+        param_gradients.append(sample_grads)
+    
+    # param_gradientsはリストのリスト：
+    # [[param1_grad_batch1, param2_grad_batch1, ...], [param1_grad_batch2, param2_grad_batch2, ...], ...]
+    """
+
     
 if __name__ == "__main__":
     test()
